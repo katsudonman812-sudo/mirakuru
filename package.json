@@ -1,0 +1,10 @@
+{
+  "name": "miracle-shukei",
+  "version": "1.0.0",
+  "description": "ミラクル集計",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.13"
+  }
+}
