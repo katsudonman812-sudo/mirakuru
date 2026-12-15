@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ミラクル集計</title>
-<meta name="description" content="スーパーバトルの結果（負け・ミラクル・ミラクル無しで勝ち）を、その前のSB連敗数とミラクル率アップの数と一緒に記録し、ミラクル発生率と連敗数ごとの変化を集計するスマホ向けツール。">
+<meta name="description" content="スーパーバトルの結果（負け・ミラクル・ミラクル無しで勝ち）を、その前のSB連敗数とミラクルアップの人数と一緒に記録し、ミラクル発生率と連敗数ごとの変化を集計するスマホ向けツール。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -32,13 +32,9 @@ input{width:100%;min-height:52px;padding:0 14px;font:inherit;font-size:17px;colo
 .adj{display:flex;gap:6px}
 .adj button{min-width:44px;min-height:44px;border:1px solid var(--ln);background:transparent;border-radius:10px;font-size:18px;font-weight:700}
 .adj button:disabled{opacity:.35}
-.ups{display:grid;gap:8px}
-.up{display:grid;grid-template-columns:5.5em minmax(0,1fr);align-items:center;gap:10px;font-size:17px;font-weight:500}
-.st{display:flex;align-items:center;border:1px solid var(--ln);border-radius:12px;background:var(--pan);overflow:hidden}
-.st.on{border-color:var(--mi)}
-.st button{width:52px;min-height:48px;border:0;background:transparent;font-size:22px;font-weight:700}
-.st button:disabled{opacity:.3}
-.st b{flex:1;text-align:center;font-size:20px;font-variant-numeric:tabular-nums}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.seg button{min-height:52px;border:1px solid var(--ln);background:var(--pan);border-radius:12px;font-size:18px;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--mi);border-color:var(--mi);color:#fff;font-weight:700}
 .res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .res button{min-height:76px;border:0;border-radius:14px;font-size:17px;font-weight:700;line-height:1.25;padding:6px}
 .res button small{display:block;font-size:12px;font-weight:500;opacity:.85}
@@ -54,12 +50,12 @@ input{width:100%;min-height:52px;padding:0 14px;font:inherit;font-size:17px;colo
 <p id="passMsg" class="hint"></p>
 </section>
 <section id="form">
-<div class="q"><label for="name"><p>記録者名</p></label><input id="name" maxlength="20" placeholder="例：たろう" autocomplete="nickname"></div>
+<div class="q"><label for="name"><p>記録者名</p></label><input id="name" maxlength="20" placeholder="未入力なら「名も無きドパガキ」" autocomplete="nickname"></div>
 <div class="q"><p>今のSB連敗数</p>
 <div class="streak"><b id="sbN">0</b><span>SBで負けると＋1、ミラクルか勝ちで0に戻ります</span><div class="adj"><button type="button" id="nDn" aria-label="連敗数を1減らす">−</button><button type="button" id="nUp" aria-label="連敗数を1増やす">＋</button></div></div>
 <p class="hint">試合が終わったら <button type="button" id="nRe" style="border:0;background:none;color:var(--ac);padding:0;font-size:13px;text-decoration:underline">0に戻す</button></p>
 </div>
-<div class="q"><p>ミラクル率アップの数</p><div class="ups" id="ups"></div><p class="hint">次のSBにかかっている効果の数。記録しても残ります</p></div>
+<div class="q"><p>ミラクルアップの人数</p><div class="seg" id="ups"></div><p class="hint">記録しても残ります</p></div>
 <div class="q"><p>SBの結果</p>
 <div class="res">
 <button type="button" class="rL" data-r="L">負け<small id="sL"></small></button>
@@ -103,11 +99,11 @@ td.hl{color:var(--mi);font-weight:700}
 
 <h2>SB連敗数ごとの発生率</h2>
 <p class="hint" style="margin:-4px 0 10px">その前に何回SBで負けていたかごとの、ミラクル ÷ 迎えたSB</p>
-<div class="sel" id="upSel" aria-label="ミラクル率アップの条件"></div>
+<div class="sel" id="upSel" aria-label="ミラクルアップの人数"></div>
 <div class="rows" id="byN"></div>
 <div class="scroll" style="margin-top:14px"><table id="tN"></table></div>
 
-<h2>ミラクル率アップ別</h2>
+<h2>ミラクルアップの人数別</h2>
 <div class="scroll"><table id="tUp"></table></div>
 </section>
 
@@ -130,16 +126,15 @@ li button{min-height:44px;min-width:44px;border:0;background:transparent;color:v
 
 <script>
 {
-const UPN=['少し','アップ','超'],RES={L:'負け',M:'ミラクル',W:'ミラクル無しで勝ち'};
+const NONAME='名も無きドパガキ',RES={L:'負け',M:'ミラクル',W:'ミラクル無しで勝ち'};
 let recs=[],who='all',upF='all',ready=false,busy=false,shown=20,pass='';
 const $=id=>document.getElementById(id);
 const msg=t=>$('msg').textContent=t;
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 let sbN=Math.max(0,Math.min(99,parseInt(ls.get('miracle-n'))||0));
-let up=(ls.get('miracle-up')||'0.0.0').split('.').map(v=>Math.max(0,Math.min(3,parseInt(v)||0)));
-if(up.length!==3)up=[0,0,0];
-const myName=()=>$('name').value.trim();
+let up=Math.max(0,Math.min(3,parseInt(ls.get('miracle-up1'))||0));
+const myName=()=>$('name').value.trim()||NONAME;
 $('name').value=ls.get('miracle-name');
 $('name').addEventListener('input',()=>{ls.set('miracle-name',myName());render()});
 
@@ -152,7 +147,7 @@ async function api(method,url,body){
 
 function paintInput(){
   $('sbN').textContent=sbN;$('nDn').disabled=sbN<=0;$('nUp').disabled=sbN>=99;
-  $('ups').innerHTML=UPN.map((t,i)=>`<div class="up"><span>${t}</span><div class="st ${up[i]?'on':''}"><button type="button" data-u="${i}" data-d="-1" ${up[i]<=0?'disabled':''} aria-label="${t}を減らす">−</button><b>${up[i]}</b><button type="button" data-u="${i}" data-d="1" ${up[i]>=3?'disabled':''} aria-label="${t}を増やす">＋</button></div></div>`).join('');
+  $('ups').innerHTML=[0,1,2,3].map(v=>`<button type="button" data-u="${v}" aria-pressed="${up===v}">${v?v:'なし'}</button>`).join('');
   $('sM').textContent=$('sW').textContent=sbN+'連敗後';$('sL').textContent='連敗 '+sbN+'→'+(sbN+1);
   document.querySelectorAll('.res button').forEach(b=>b.disabled=!ready||busy);
 }
@@ -160,40 +155,40 @@ const setN=v=>{sbN=Math.max(0,Math.min(99,v));ls.set('miracle-n',String(sbN));pa
 $('nDn').addEventListener('click',()=>setN(sbN-1));
 $('nUp').addEventListener('click',()=>setN(sbN+1));
 $('nRe').addEventListener('click',()=>{setN(0);msg('連敗数を0に戻しました')});
-$('ups').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b||b.disabled)return;const i=+b.dataset.u;up[i]=Math.max(0,Math.min(3,up[i]+ +b.dataset.d));ls.set('miracle-up',up.join('.'));paintInput()});
+$('ups').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;up=+b.dataset.u;ls.set('miracle-up1',String(up));paintInput()});
 
 const pct=(a,b)=>b?(Math.round(a/b*1000)/10)+'%':'–';
-const upKey=u=>u.join('.');
-const upLabel=k=>{const v=k.split('.').map(Number),p=UPN.map((t,i)=>v[i]?t+'×'+v[i]:'').filter(Boolean);return p.length?p.join('+'):'アップなし'};
+const upKey=u=>String(u);
+const upLabel=k=>+k?'アップ'+k+'人':'アップなし';
 const EMPTY='<p class="empty">記録するとここに出ます</p>';
 const tally=L=>{const t={L:0,M:0,W:0};L.forEach(r=>t[r.res]++);t.all=t.L+t.M+t.W;return t};
 const avg=(L,res)=>{const x=L.filter(r=>r.res===res);return x.length?(x.reduce((s,r)=>s+r.n,0)/x.length).toFixed(1):'–'};
 
 function render(){
   const me=myName();
-  const ids=[...new Set(recs.map(r=>r.by||''))];
+  const ids=[...new Set(recs.map(r=>r.by||NONAME))];
   if(who!=='all'&&!ids.includes(who))who='all';
-  const chips=ids.length>1?[['all','全員'],...ids.map(i=>[i,i===''?'名前なし':i])]:[];
+  const chips=ids.length>1?[['all','全員'],...ids.map(i=>[i,i])]:[];
   $('who').innerHTML=chips.map(([i,t])=>`<button type="button" data-w="${esc(i)}" aria-pressed="${who===i}">${esc(t)}</button>`).join('');
-  const V=who==='all'?recs:recs.filter(r=>(r.by||'')===who);
+  const V=who==='all'?recs:recs.filter(r=>(r.by||NONAME)===who);
   const T=tally(V);
   $('rate').textContent=pct(T.M,T.all);
   $('rateSub').textContent=T.all?`SB${T.all}回中 ミラクル${T.M}回`:'まだ記録がありません';
   $('avgM').textContent=avg(V,'M');$('avgW').textContent=avg(V,'W');
 
-  const keys=[...new Set(V.map(r=>upKey(r.up)))].sort((a,b)=>{const s=k=>k.split('.').reduce((x,v,i)=>x+v*(i+1),0);return s(a)-s(b)||(a<b?-1:1)});
+  const keys=[...new Set(V.map(r=>upKey(r.up)))].sort((a,b)=>a-b);
   if(upF!=='all'&&!keys.includes(upF))upF='all';
   $('upSel').innerHTML=keys.length>1?[['all','すべて'],...keys.map(k=>[k,upLabel(k)])].map(([k,t])=>`<button type="button" data-f="${k}" aria-pressed="${upF===k}">${t}</button>`).join(''):'';
   const VF=upF==='all'?V:V.filter(r=>upKey(r.up)===upF);
   const ns=[...new Set(VF.map(r=>r.n))].sort((a,b)=>a-b);
   $('byN').innerHTML=ns.length?ns.map(n=>{const t=tally(VF.filter(r=>r.n===n)),p=t.all?t.M/t.all*100:0;return `<div class="row"><span>${n}連敗後</span><div class="bar"><i style="width:${p}%"></i></div><em><b>${pct(t.M,t.all)}</b> (${t.M}/${t.all})</em></div>`}).join(''):EMPTY;
   $('tN').innerHTML=ns.length?'<thead><tr><th>連敗数</th><th>迎えたSB</th><th>ミラクル</th><th>勝ち</th><th>負け</th><th>発生率</th></tr></thead><tbody>'+ns.map(n=>{const t=tally(VF.filter(r=>r.n===n));return `<tr><td>${n}連敗後</td><td>${t.all}</td><td>${t.M}</td><td>${t.W}</td><td>${t.L}</td><td class="${t.M?'hl':''}">${pct(t.M,t.all)}</td></tr>`}).join('')+'</tbody>':'';
-  $('tUp').innerHTML=keys.length?'<thead><tr><th>ミラクル率アップ</th><th>迎えたSB</th><th>ミラクル</th><th>発生率</th><th>平均連敗</th></tr></thead><tbody>'+keys.map(k=>{const L=V.filter(r=>upKey(r.up)===k),t=tally(L);return `<tr><td>${upLabel(k)}</td><td>${t.all}</td><td>${t.M}</td><td class="${t.M?'hl':''}">${pct(t.M,t.all)}</td><td>${avg(L,'M')}</td></tr>`}).join('')+'</tbody>':'<tbody><tr><td class="empty">記録するとここに出ます</td></tr></tbody>';
+  $('tUp').innerHTML=keys.length?'<thead><tr><th>ミラクルアップ</th><th>迎えたSB</th><th>ミラクル</th><th>発生率</th><th>平均連敗</th></tr></thead><tbody>'+keys.map(k=>{const L=V.filter(r=>upKey(r.up)===k),t=tally(L);return `<tr><td>${upLabel(k)}</td><td>${t.all}</td><td>${t.M}</td><td class="${t.M?'hl':''}">${pct(t.M,t.all)}</td><td>${avg(L,'M')}</td></tr>`}).join('')+'</tbody>':'<tbody><tr><td class="empty">記録するとここに出ます</td></tr></tbody>';
 
   $('cnt').textContent=V.length?`${V.length}件`:'';
   $('hist').innerHTML=V.slice(0,shown).map(r=>{
     const d=new Date(r.ts),tm=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
-    const nm=r.by?'　<span class="nm">'+esc(me&&r.by===me?'自分':r.by)+'</span>':'';
+    const b=r.by||NONAME,nm='　<span class="nm">'+esc(b===me&&b!==NONAME?'自分':b)+'</span>';
     return `<li><div><span class="t${r.res}">${RES[r.res]}</span>　${r.n}連敗後・${upLabel(upKey(r.up))}<small>${tm}${nm}</small></div><button type="button" data-del="${esc(r.id)}" aria-label="削除">削除</button></li>`;
   }).join('');
   $('more').hidden=V.length<=shown;
@@ -202,7 +197,7 @@ $('who').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b
 $('upSel').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;upF=b.dataset.f;render()});
 $('more').addEventListener('click',()=>{shown+=20;render()});
 
-const valid=r=>r&&typeof r.id==='string'&&['L','M','W'].includes(r.res)&&Number.isInteger(r.n)&&Array.isArray(r.up)&&r.up.length===3&&typeof r.ts==='number';
+const valid=r=>r&&typeof r.id==='string'&&['L','M','W'].includes(r.res)&&Number.isInteger(r.n)&&Number.isInteger(r.up)&&typeof r.ts==='number';
 async function load(){
   try{recs=(await api('GET','/api/records')).filter(valid);ready=true;if(/^(読み込み|サーバー)/.test($('msg').textContent))msg('');render();paintInput()}
   catch(e){if(e.message!=='auth')msg('サーバーにつながりません。通信状態を確認してください')}
@@ -213,7 +208,7 @@ document.querySelector('.res').addEventListener('click',async e=>{
   busy=true;paintInput();
   const res=b.dataset.r,id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   try{
-    const saved=await api('POST','/api/records',{id,res,n:sbN,up:[...up],by:myName()});
+    const saved=await api('POST','/api/records',{id,res,n:sbN,up,by:myName()});
     recs=[saved,...recs.filter(x=>x.id!==saved.id)];
     msg(res==='L'?`負けを記録（${sbN}→${sbN+1}連敗）`:`${RES[res]}を記録（${sbN}連敗後）→ 連敗数を0に戻しました`);
     setN(res==='L'?sbN+1:0);render();

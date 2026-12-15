@@ -27,8 +27,8 @@ function clean(b) {
   if (!/^[a-z0-9]{1,30}$/.test(id)) return null;
   if (!['L', 'M', 'W'].includes(b.res)) return null;
   if (!int(b.n, 0, 99)) return null;
-  if (!Array.isArray(b.up) || b.up.length !== 3 || !b.up.every(v => int(v, 0, 3))) return null;
-  const by = String(b.by || '').trim().slice(0, 20);
+  if (!int(b.up, 0, 3)) return null;
+  const by = String(b.by || '').trim().slice(0, 20) || '名も無きドパガキ';
   return { id, res: b.res, n: b.n, up: b.up, by, ts: Date.now() };
 }
 
@@ -46,9 +46,9 @@ export default async (req) => {
       const list = await readAll(store());
       const rows = [...list].sort((a, b) => b.ts - a.ts).map(r => {
         const d = new Date(r.ts + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
-        return [d, r.by, RES_JA[r.res], r.n, r.up[0], r.up[1], r.up[2]].map(csvCell).join(',');
+        return [d, r.by, RES_JA[r.res], r.n, r.up].map(csvCell).join(',');
       });
-      return new Response('﻿' + ['日時,記録者,結果,その前の連敗数,ミラクル率少しアップ,ミラクル率アップ,ミラクル率超アップ', ...rows].join('\n'), {
+      return new Response('﻿' + ['日時,記録者,結果,その前の連敗数,ミラクルアップの人数', ...rows].join('\n'), {
         headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="miracle-shukei.csv"', 'Cache-Control': 'no-store' }
       });
     }
