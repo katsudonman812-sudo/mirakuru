@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ミラクル集計</title>
-<meta name="description" content="スーパーバトルの結果（負け・ミラクル・ミラクル無しで勝ち）を、その前のSB連敗数とミラクルアップの人数と一緒に記録し、ミラクル発生率と連敗数ごとの変化を集計するスマホ向けツール。">
+<meta name="description" content="スーパーバトルの結果（負け・ミラクル・ミラクル無しで勝ち）を、その前のSB連敗数とミラクルアップと一緒に記録し、ミラクル発生率と連敗数ごとの変化を集計するスマホ向けツール。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -33,7 +33,7 @@ input{width:100%;min-height:52px;padding:0 14px;font:inherit;font-size:17px;colo
 .adj button{min-width:44px;min-height:44px;border:1px solid var(--ln);background:transparent;border-radius:10px;font-size:18px;font-weight:700}
 .adj button:disabled{opacity:.35}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
-.seg button{min-height:52px;border:1px solid var(--ln);background:var(--pan);border-radius:12px;font-size:18px;font-weight:500}
+.seg button{min-height:52px;padding:4px 2px;border:1px solid var(--ln);background:var(--pan);border-radius:12px;font-size:15px;font-weight:500;line-height:1.2}
 .seg button[aria-pressed=true]{background:var(--mi);border-color:var(--mi);color:#fff;font-weight:700}
 .res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .res button{min-height:76px;border:0;border-radius:14px;font-size:17px;font-weight:700;line-height:1.25;padding:6px}
@@ -55,7 +55,7 @@ input{width:100%;min-height:52px;padding:0 14px;font:inherit;font-size:17px;colo
 <div class="streak"><b id="sbN">0</b><span>SBで負けると＋1、ミラクルか勝ちで0に戻ります</span><div class="adj"><button type="button" id="nDn" aria-label="連敗数を1減らす">−</button><button type="button" id="nUp" aria-label="連敗数を1増やす">＋</button></div></div>
 <p class="hint">試合が終わったら <button type="button" id="nRe" style="border:0;background:none;color:var(--ac);padding:0;font-size:13px;text-decoration:underline">0に戻す</button></p>
 </div>
-<div class="q"><p>ミラクルアップの人数</p><div class="seg" id="ups"></div><p class="hint">記録しても残ります</p></div>
+<div class="q"><p>ミラクルアップ</p><div class="seg" id="ups"></div><p class="hint">記録しても残ります</p></div>
 <div class="q"><p>SBの結果</p>
 <div class="res">
 <button type="button" class="rL" data-r="L">負け<small id="sL"></small></button>
@@ -99,11 +99,11 @@ td.hl{color:var(--mi);font-weight:700}
 
 <h2>SB連敗数ごとの発生率</h2>
 <p class="hint" style="margin:-4px 0 10px">その前に何回SBで負けていたかごとの、ミラクル ÷ 迎えたSB</p>
-<div class="sel" id="upSel" aria-label="ミラクルアップの人数"></div>
+<div class="sel" id="upSel" aria-label="ミラクルアップ"></div>
 <div class="rows" id="byN"></div>
 <div class="scroll" style="margin-top:14px"><table id="tN"></table></div>
 
-<h2>ミラクルアップの人数別</h2>
+<h2>ミラクルアップ別</h2>
 <div class="scroll"><table id="tUp"></table></div>
 </section>
 
@@ -126,7 +126,7 @@ li button{min-height:44px;min-width:44px;border:0;background:transparent;color:v
 
 <script>
 {
-const NONAME='名も無きドパガキ',RES={L:'負け',M:'ミラクル',W:'ミラクル無しで勝ち'};
+const NONAME='名も無きドパガキ',UPL=['なし','少しアップ','アップ','超アップ'],RES={L:'負け',M:'ミラクル',W:'ミラクル無しで勝ち'};
 let recs=[],who='all',upF='all',ready=false,busy=false,shown=20,pass='';
 const $=id=>document.getElementById(id);
 const msg=t=>$('msg').textContent=t;
@@ -147,7 +147,7 @@ async function api(method,url,body){
 
 function paintInput(){
   $('sbN').textContent=sbN;$('nDn').disabled=sbN<=0;$('nUp').disabled=sbN>=99;
-  $('ups').innerHTML=[0,1,2,3].map(v=>`<button type="button" data-u="${v}" aria-pressed="${up===v}">${v?v:'なし'}</button>`).join('');
+  $('ups').innerHTML=[0,1,2,3].map(v=>`<button type="button" data-u="${v}" aria-pressed="${up===v}">${UPL[v]}</button>`).join('');
   $('sM').textContent=$('sW').textContent=sbN+'連敗後';$('sL').textContent='連敗 '+sbN+'→'+(sbN+1);
   document.querySelectorAll('.res button').forEach(b=>b.disabled=!ready||busy);
 }
@@ -159,7 +159,7 @@ $('ups').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b
 
 const pct=(a,b)=>b?(Math.round(a/b*1000)/10)+'%':'–';
 const upKey=u=>String(u);
-const upLabel=k=>+k?'アップ'+k+'人':'アップなし';
+const upLabel=k=>+k?UPL[+k]:'アップなし';
 const EMPTY='<p class="empty">記録するとここに出ます</p>';
 const tally=L=>{const t={L:0,M:0,W:0};L.forEach(r=>t[r.res]++);t.all=t.L+t.M+t.W;return t};
 const avg=(L,res)=>{const x=L.filter(r=>r.res===res);return x.length?(x.reduce((s,r)=>s+r.n,0)/x.length).toFixed(1):'–'};

@@ -1,6 +1,7 @@
 // ミラクル集計 API（Netlify Functions + Netlify Blobs）
 import { getStore } from '@netlify/blobs';
 
+const UP_JA = ['なし', '少しアップ', 'アップ', '超アップ'];
 const RES_JA = { L: '負け', M: 'ミラクル', W: 'ミラクル無しで勝ち' };
 
 const json = (body, status = 200) =>
@@ -46,9 +47,9 @@ export default async (req) => {
       const list = await readAll(store());
       const rows = [...list].sort((a, b) => b.ts - a.ts).map(r => {
         const d = new Date(r.ts + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
-        return [d, r.by, RES_JA[r.res], r.n, r.up].map(csvCell).join(',');
+        return [d, r.by, RES_JA[r.res], r.n, UP_JA[r.up]].map(csvCell).join(',');
       });
-      return new Response('﻿' + ['日時,記録者,結果,その前の連敗数,ミラクルアップの人数', ...rows].join('\n'), {
+      return new Response('﻿' + ['日時,記録者,結果,その前の連敗数,ミラクルアップ', ...rows].join('\n'), {
         headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="miracle-shukei.csv"', 'Cache-Control': 'no-store' }
       });
     }
